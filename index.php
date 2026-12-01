@@ -19,21 +19,32 @@ require __DIR__ . '/handlers/index-handler.php';
         <section class="auth-card">
             <p class="eyebrow">POS SYSTEM</p>
             <h1><?= $setupRequired ? 'Set up your store' : 'Welcome back' ?></h1>
-            <p class="muted"><?= $setupRequired ? 'Create the owner account to get started. Use a strong password.' : 'Sign in to manage your store.' ?></p>
+            <p class="muted"><?= $setupRequired ? 'Create the first administrator account to get started.' : 'Sign in to continue to the point of sale.' ?></p>
             <?php if ($flash !== null): ?>
                 <div class="notice notice-<?= $flash['type'] === 'error' ? 'error' : 'success' ?>" role="status"><?= pageEscape($flash['message']) ?></div>
             <?php endif; ?>
             <form class="stack-form" method="post" action="index.php">
                 <input type="hidden" name="csrf_token" value="<?= pageEscape(csrfToken()) ?>">
                 <input type="hidden" name="action" value="<?= $setupRequired ? 'setup' : 'login' ?>">
-                <label>Username
-                    <input name="username" autocomplete="username" minlength="3" maxlength="32" required>
+                <label><?= $setupRequired ? 'Username' : 'Username or email' ?>
+                    <input name="username" autocomplete="username" minlength="3" maxlength="254" required>
                 </label>
+                <?php if ($setupRequired): ?>
+                    <label>Email
+                        <input name="email" type="email" autocomplete="email" maxlength="254" required>
+                    </label>
+                <?php endif; ?>
                 <label>Password
                     <input name="password" type="password" autocomplete="<?= $setupRequired ? 'new-password' : 'current-password' ?>" minlength="<?= $setupRequired ? '12' : '1' ?>" required>
                 </label>
-                <button class="button button-primary" type="submit"><?= $setupRequired ? 'Create owner account' : 'Sign in' ?></button>
+                <button class="button button-primary" type="submit"><?= $setupRequired ? 'Create administrator' : 'Sign in' ?></button>
             </form>
+            <?php if (!$setupRequired): ?>
+                <div class="auth-links">
+                    <a class="button button-light" href="register.php">Create account</a>
+                    <a class="text-button" href="forgot-password.php">Forgot password?</a>
+                </div>
+            <?php endif; ?>
         </section>
     </main>
 <?php else: ?>

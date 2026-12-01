@@ -1,0 +1,24 @@
+# Composer dependencies
+/vendor/
+/composer.phar
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+
+# Logs and temporary files
+*.log
+error_log
+*.tmp
+*.swp
+
+# Test and tool caches
+.phpunit.cache/
+.php-cs-fixer.cache
+
+# IDE and operating system files
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

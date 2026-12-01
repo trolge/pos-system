@@ -281,8 +281,10 @@ function createCashSale(
 }
 
 $pdo = db();
-$isAuthenticated = isset($_SESSION['owner_id']);
-$ownerCount = (int) $pdo->query('SELECT COUNT(*) FROM owners')->fetchColumn();
+require_once __DIR__ . '/../auth_helpers.php';
+$currentUser = authenticatedUser($pdo);
+$isAuthenticated = $currentUser !== null;
+$userCount = (int) $pdo->query('SELECT COUNT(*) FROM users')->fetchColumn();
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     requireFormCsrf();
@@ -298,6 +300,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     try {
         if ($action === 'setup') {
             $username = trim((string) ($_POST['username'] ?? ''));
+            $email = validatedEmail($_POST['email'] ?? null);
             $password = (string) ($_POST['password'] ?? '');
             if (!preg_match('/^[A-Za-z0-9_-]{3,32}$/', $username)) {
                 throw new InvalidArgumentException('Username must be 3–32 letters, numbers, underscores, or hyphens.');
@@ -306,64 +309,65 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 throw new InvalidArgumentException('Choose a password between 12 and 200 characters.');
             }
 
-            $pdo->beginTransaction();
-            try {
-                if ((int) $pdo->query('SELECT COUNT(*) FROM owners')->fetchColumn() !== 0) {
-                    throw new DomainException('The owner account has already been created.');
-                }
-                $insert = $pdo->prepare('INSERT INTO owners (username, password_hash) VALUES (?, ?)');
-                $insert->execute([$username, password_hash($password, PASSWORD_DEFAULT)]);
-                $ownerId = (int) $pdo->lastInsertId();
-                $pdo->commit();
-            } catch (Throwable $error) {
-                if ($pdo->inTransaction()) {
-                    $pdo->rollBack();
-                }
-                throw $error;
+            $lockName = 'pos_admin_setup_' . substr(hash('sha256', envValue('DB_NAME', 'pos_system')), 0, 32);
+            $lockQuery = $pdo->prepare('SELECT GET_LOCK(?, 10)');
+            $lockQuery->execute([$lockName]);
+            if ((int) $lockQuery->fetchColumn() !== 1) {
+                throw new DomainException('The first administrator account could not be created. Please try again.');
             }
 
-            session_regenerate_id(true);
-            $_SESSION['owner_id'] = $ownerId;
-            $_SESSION['username'] = $username;
-            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+            try {
+                $pdo->beginTransaction();
+                try {
+                    if ((int) $pdo->query('SELECT COUNT(*) FROM users')->fetchColumn() !== 0) {
+                        throw new DomainException('The first administrator account has already been created.');
+                    }
+                    $insert = $pdo->prepare(
+                        'INSERT INTO users (username, email, password_hash, role) VALUES (?, ?, ?, ?)'
+                    );
+                    $insert->execute([$username, $email, password_hash($password, PASSWORD_DEFAULT), 'admin']);
+                    $userId = (int) $pdo->lastInsertId();
+                    $pdo->commit();
+                } catch (Throwable $error) {
+                    if ($pdo->inTransaction()) {
+                        $pdo->rollBack();
+                    }
+                    throw $error;
+                }
+            } finally {
+                $releaseLock = $pdo->prepare('SELECT RELEASE_LOCK(?)');
+                $releaseLock->execute([$lockName]);
+            }
+
+            $userQuery = $pdo->prepare('SELECT id, username, role FROM users WHERE id = ?');
+            $userQuery->execute([$userId]);
+            startUserSession($userQuery->fetch());
             pageRedirect('index.php');
         }
 
         if ($action === 'login') {
-            $username = trim((string) ($_POST['username'] ?? ''));
+            $identifier = trim((string) ($_POST['username'] ?? ''));
             $password = (string) ($_POST['password'] ?? '');
-            $query = $pdo->prepare('SELECT id, username, password_hash FROM owners WHERE username = ?');
-            $query->execute([$username]);
-            $owner = $query->fetch();
-            if (!$owner || !password_verify($password, $owner['password_hash'])) {
+            $query = $pdo->prepare(
+                'SELECT id, username, email, role, password_hash
+                 FROM users WHERE username = ? OR email = ? LIMIT 1'
+            );
+            $query->execute([$identifier, $identifier]);
+            $user = $query->fetch();
+            if (!$user || !password_verify($password, $user['password_hash'])) {
                 throw new DomainException('Incorrect username or password.');
             }
 
-            session_regenerate_id(true);
-            $_SESSION['owner_id'] = (int) $owner['id'];
-            $_SESSION['username'] = $owner['username'];
-            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+            startUserSession($user);
             pageRedirect('index.php');
         }
 
         if ($action === 'logout') {
-            $_SESSION = [];
-            if (ini_get('session.use_cookies')) {
-                $cookie = session_get_cookie_params();
-                setcookie(session_name(), '', [
-                    'expires' => time() - 42000,
-                    'path' => $cookie['path'],
-                    'domain' => $cookie['domain'],
-                    'secure' => $cookie['secure'],
-                    'httponly' => $cookie['httponly'],
-                    'samesite' => 'Lax',
-                ]);
-            }
-            session_destroy();
+            clearUserSession();
             pageRedirect('index.php');
         }
 
-        if (!isset($_SESSION['owner_id'])) {
+        if (!$isAuthenticated) {
             pageRedirect('index.php');
         }
 
@@ -461,7 +465,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             unset($_SESSION['pos_discount_type'], $_SESSION['pos_discount_value']);
             $_SESSION['cash_received_preview'] = $cashReceived;
         } elseif ($action === 'checkout') {
-            if (!isset($_SESSION['owner_id'])) {
+            if (!$isAuthenticated) {
                 pageRedirect('index.php');
             }
             $cashReceived = formInteger($_POST['cash_received'] ?? null, 'Cash received', 0, 9000000000000000);
@@ -492,7 +496,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     pageRedirect('index.php' . (is_string($search) && $search !== '' ? '?q=' . rawurlencode($search) : ''));
 }
 
-$setupRequired = $ownerCount === 0;
+$setupRequired = $userCount === 0;
 $search = $_GET['q'] ?? '';
 if (!is_string($search)) {
     $search = '';

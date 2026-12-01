@@ -1,11 +1,10 @@
 <?php
 declare(strict_types=1);
 
-if (!isset($_SESSION['owner_id'])) {
-    pageRedirect('index.php');
-}
-
 $pdo = db();
+require_once __DIR__ . '/../auth_helpers.php';
+$currentUser = requireAdmin($pdo);
+
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     requireFormCsrf();
     $action = $_POST['action'] ?? '';

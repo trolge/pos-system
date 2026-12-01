@@ -130,6 +130,8 @@ button:disabled { cursor: not-allowed; opacity: .48; }
 .cart-edit input, .restock-form input { width: 64px; height: 34px; border: 1px solid var(--line); border-radius: 0; padding: 0 6px; }
 .stock-edit-form input { width: 75px; height: 34px; border: 1px solid var(--line); border-radius: 0; padding: 0 6px; }
 .price-edit-form input { width: 100px; height: 34px; border: 1px solid var(--line); border-radius: 0; padding: 0 6px; }
+.email-edit-form { display: flex; min-width: 260px; align-items: center; gap: 8px; }
+.email-edit-form input { width: 100%; min-width: 0; height: 34px; border: 1px solid var(--line); border-radius: 0; padding: 0 7px; }
 .cart-hint { margin: 10px 0 0; color: var(--muted); font-size: 10px; }
 .quantity-controls { display: flex; align-items: center; gap: 9px; }
 .quantity-button { display: grid; width: 27px; height: 27px; place-items: center; border: 1px solid var(--line); border-radius: 0; background: white; color: #444444; font-size: 16px; }
@@ -156,6 +158,7 @@ button:disabled { cursor: not-allowed; opacity: .48; }
 .product-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; margin-bottom: 19px; }
 .catalog-page-grid { display: grid; grid-template-columns: minmax(250px, .65fr) minmax(0, 1.35fr); gap: 18px; align-items: start; }
 .product-form-single { grid-template-columns: minmax(0, 1fr); margin: 0; }
+.account-security-panel { max-width: 640px; margin-bottom: 18px; }
 .restock-form, .stock-edit-form, .price-edit-form { display: flex; align-items: center; gap: 7px; }
 .product-form label, .stack-form label { display: flex; flex-direction: column; gap: 6px; color: #555555; font-size: 11px; font-weight: 700; }
 .product-form .button { align-self: end; }
@@ -180,6 +183,8 @@ td { border-top: 1px solid #eeeeee; padding: 11px 8px; font-size: 11px; white-sp
 .auth-card h1 { margin-bottom: 8px; font-size: 24px; }
 .auth-card > .muted { margin: 0; color: var(--muted); font-size: 12px; }
 .stack-form { display: grid; gap: 14px; margin: 24px 0 16px; }
+.auth-links { display: grid; gap: 8px; }
+.auth-links .button { width: 100%; text-decoration: none; }
 .loading-state { padding: 18vh 16px; color: var(--muted); text-align: center; }
 .loading-error { color: #222222; }
 .receipt-actions { display: flex; gap: 8px; }

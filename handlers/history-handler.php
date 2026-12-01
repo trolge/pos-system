@@ -1,9 +1,9 @@
 <?php
 declare(strict_types=1);
 
-if (!isset($_SESSION['owner_id'])) {
-    pageRedirect('index.php');
-}
+require_once __DIR__ . '/../auth_helpers.php';
+$pdo = db();
+$currentUser = requireAdmin($pdo);
 
 $sales = [];
 $receipt = null;
@@ -12,7 +12,6 @@ $receiptDiscounts = [];
 $loadError = '';
 $receiptError = '';
 try {
-    $pdo = db();
     $sales = $pdo->query(
         'SELECT order_id, total_amount, cash_received, change_due, payment_method, status, created_at
          FROM sales ORDER BY id DESC LIMIT 100'
